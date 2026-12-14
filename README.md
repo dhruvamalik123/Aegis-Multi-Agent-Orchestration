@@ -34,9 +34,9 @@ single-user deployment in its initial release.
 
 ## Development status
 
-Phase 0 — Project workspace establishment.
+Phase 1 — Creating Agents.
 
-No application implementation has started yet.
+Researcher agent has been created.
 
 ## Configuration
 
