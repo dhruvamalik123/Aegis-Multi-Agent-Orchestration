@@ -5,6 +5,7 @@ import socket
 from pathlib import Path
 from urllib.request import HTTPSHandler, Request, build_opener
 from urllib.error import HTTPError, URLError
+from typing import Any
 
 from dotenv import load_dotenv
 
@@ -121,9 +122,16 @@ class ModelClient:
 
         self.opener = build_opener(IPv4HTTPSHandler())
 
-    def generate(self, messages: list[dict[str, str]]) -> str:
+    def chat_completion(
+        self,
+        messages: list[dict[str, Any]],
+        *,
+        tools: list[dict[str, Any]] | None = None,
+        tool_choice: str | None = None,
+    ) -> dict[str, Any]:
         """
-        Send messages to TokenRouter and return the generated text.
+        Send a Chat Completions request and return the complete
+        assistant message, including any requested tool calls.
         """
 
         if not messages:
@@ -133,6 +141,12 @@ class ModelClient:
             "model": self.model,
             "messages": messages,
         }
+
+        if tools is not None:
+            payload["tools"] = tools
+
+        if tool_choice is not None:
+            payload["tool_choice"] = tool_choice
 
         request = Request(
             self.api_url,
@@ -179,14 +193,29 @@ class ModelClient:
             ) from error
 
         try:
-            content = result["choices"][0]["message"]["content"]
+            message = result["choices"][0]["message"]
 
-            if not isinstance(content, str):
-                raise TypeError("Response content is not a string.")
+            if not isinstance(message, dict):
+                raise TypeError("Assistant message is not an object.")
 
-            return content
+            return message
 
         except (KeyError, IndexError, TypeError) as error:
             raise RuntimeError(
                 f"Unexpected TokenRouter response: {result}"
             ) from error
+
+    def generate(self, messages: list[dict[str, Any]]) -> str:
+        """
+        Backward-compatible text generation interface.
+        """
+
+        message = self.chat_completion(messages)
+        content = message.get("content")
+
+        if not isinstance(content, str):
+            raise RuntimeError(
+                "TokenRouter did not return a text response."
+            )
+
+        return content
